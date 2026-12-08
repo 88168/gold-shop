@@ -14,6 +14,9 @@ var GOLD_OUNCE = 31.1034768; // 每盎司克数，V1 #define GOLD_OUNCE 31.10347
 var DEFAULT_RATE = 6.67;     // 汇率取不到时用的默认值（V1 里 汇率值 的默认值）
 var DEFAULT_REFRESH_SECONDS = 5;
 var PROXY_URL = 'https://gold.750319.xyz/';        // 主源：自有金价代理，一次拿到金价 + 汇率
+var APPT_API_URL = 'https://gold.750319.xyz/appt';      // 预约中转：提交预约、拿订单编号、发推送和邮件
+var APPT_SETTINGS_URL = 'https://gold.750319.xyz/appt-settings'; // 通知地址同步：管理员保存设置时把 SendKey 和邮箱发给 Worker 存 KV
+var APPT_LIST_URL = 'https://gold.750319.xyz/appt-list'; // 云端预约汇总：拉全部预约单
 var XAU_URL = 'https://api.gold-api.com/price/XAU'; // 备用：国际金价
 var FX_URL = 'https://open.er-api.com/v6/latest/USD'; // 备用：美元汇率
 
@@ -239,7 +242,12 @@ function defaultConfig() {
     services: DEFAULT_SERVICES.slice(),
     texts: Object.assign({}, DEFAULT_TEXTS),
     display: Object.assign({}, DEFAULT_DISPLAY),
-    refreshSeconds: DEFAULT_REFRESH_SECONDS
+    refreshSeconds: DEFAULT_REFRESH_SECONDS,
+    // 预约通知地址：管理员在设置里填（默认留空，和网页预览一样），
+    // 保存时同步到 Worker 的 KV 里，顾客下单时 Worker 用它发推送和邮件。
+    // 恢复默认时保留这两项（和网页预览一致）。
+    apptPushSendKey: '',
+    apptNotifyEmail: ''
   };
 }
 function loadEffectiveConfig() {
@@ -262,6 +270,8 @@ function loadEffectiveConfig() {
       cfg.texts = resolveTexts(saved.texts);
       cfg.display = resolveDisplay(saved.display);
       cfg.refreshSeconds = resolveRefreshSeconds(saved.refreshSeconds);
+      cfg.apptPushSendKey = (saved.apptPushSendKey || '').trim();
+      cfg.apptNotifyEmail = (saved.apptNotifyEmail || '').trim();
     }
   } catch (e) { /* 读缓存失败用默认配置 */ }
   return cfg;
@@ -303,10 +313,11 @@ function computePrices(baseEntry, adjust) {
 }
 
 // ---------- 价格源：主源自有代理，拉不到回退 gold-api + er-api ----------
-function fetchWithTimeout(url, ms) {
+function fetchWithTimeout(url, ms, options) {
   var ctrl = new AbortController();
   var timer = setTimeout(function () { ctrl.abort(); }, ms);
-  return fetch(url, { signal: ctrl.signal }).finally(function () { clearTimeout(timer); });
+  var opts = Object.assign({}, options || {}, { signal: ctrl.signal });
+  return fetch(url, opts).finally(function () { clearTimeout(timer); });
 }
 async function fetchLiveBaseData() {
   var premiumPct = cfg.premiumPct;
@@ -604,7 +615,10 @@ function saveAppointments(arr) {
   try { localStorage.setItem(APPTS_KEY, JSON.stringify(arr)); return true; }
   catch (e) { return false; }
 }
-function submitAppt() {
+// 提交预约：先 POST 到 Worker 云端中转拿订单编号（Worker 存 KV、发微信推送、
+// 发邮件），再按老流程本地保存、弹确认框。云端不通或返回非 200 也不拦顾客：
+// 仍本地保存、弹确认框，单号那一行显示“待同步”，不要报错。
+async function submitAppt() {
   var name = $('apptName').value.trim();
   var phone = $('apptPhone').value.trim();
   if (!name || !phone) { toast('请填写姓名和电话'); return; }
@@ -612,8 +626,28 @@ function submitAppt() {
   var date = $('apptDate').value || '';
   var time = $('apptTime').value || '';
   var note = $('apptNoteInput').value.trim();
+  var btn = $('apptSubmit');
+  btn.disabled = true;
+  var orderNo = null;
+  try {
+    var res = await fetchWithTimeout(APPT_API_URL, 8000, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ service: service, date: date, time: time, name: name, phone: phone, note: note })
+    });
+    if (res && res.ok) {
+      var d = await res.json();
+      if (d && d.ok && d.orderNo) orderNo = String(d.orderNo);
+    } else {
+      console.log('[gold-shop] 云端预约同步返回 ' + (res && res.status) + '，本地保存');
+    }
+  } catch (e) {
+    console.log('[gold-shop] 云端预约同步失败，本地保存', e);
+  }
+  btn.disabled = false;
   var rec = {
     id: Date.now(),
+    orderNo: orderNo,
     service: service, date: date, time: time,
     name: name, phone: phone, note: note,
     createdAt: formatLocalDateTime(new Date()).replace('T', ' ')
@@ -621,12 +655,17 @@ function submitAppt() {
   var arr = readAppointments();
   arr.unshift(rec);
   saveAppointments(arr);
-  var content = '事项：' + service +
+  var orderLine = '订单编号：' + (orderNo || '待同步');
+  var content = orderLine +
+    '\n事项：' + service +
     '\n日期：' + date + ' ' + time +
     '\n姓名：' + name +
     '\n电话：' + phone +
     (note ? '\n备注：' + note : '') +
     '\n\n请到店确认，或致电门店。';
+  var orderEl = $('apptModalOrderNo');
+  orderEl.textContent = orderLine + (orderNo ? '（到店请报单号）' : '（已本地保存，到店报姓名电话即可）');
+  orderEl.hidden = false;
   $('apptModalContent').textContent = content;
   $('apptModal').hidden = false;
 }
@@ -816,7 +855,8 @@ function renderApptsList() {
     div.className = 'appt-record';
     var txt = document.createElement('span');
     txt.className = 'rec-text';
-    txt.textContent = '事项：' + rec.service + '\n日期：' + rec.date + ' ' + rec.time +
+    txt.textContent = (rec.orderNo ? '订单编号：' + rec.orderNo + '\n' : '') +
+      '事项：' + rec.service + '\n日期：' + rec.date + ' ' + rec.time +
       '\n姓名：' + rec.name + '　电话：' + rec.phone +
       (rec.note ? '\n备注：' + rec.note : '') + '\n提交：' + (rec.createdAt || '');
     var del = document.createElement('button');
@@ -829,6 +869,41 @@ function renderApptsList() {
     div.appendChild(txt); div.appendChild(del);
     box.appendChild(div);
   });
+}
+// 云端预约汇总：从 Worker 拉 KV 里的全部预约单（按订单编号倒序），
+// 只在管理员设置里看，顾客端不拉。拉不到就提示失败，不影响本机记录。
+async function loadCloudAppts() {
+  var box = $('cloudApptsList');
+  if (!box) return;
+  box.innerHTML = '<p class="hint">拉取中…</p>';
+  try {
+    var res = await fetchWithTimeout(APPT_LIST_URL, 8000);
+    if (!res || !res.ok) throw new Error('http ' + (res && res.status));
+    var d = await res.json();
+    var orders = (d && Array.isArray(d.orders)) ? d.orders : [];
+    box.innerHTML = '';
+    if (orders.length === 0) {
+      box.innerHTML = '<p class="hint">云端暂无预约记录</p>';
+      return;
+    }
+    orders.forEach(function (rec) {
+      var div = document.createElement('div');
+      div.className = 'appt-record';
+      var txt = document.createElement('span');
+      txt.className = 'rec-text';
+      txt.textContent = '订单编号：' + (rec.orderNo || '—') +
+        '\n事项：' + (rec.service || '') +
+        '\n日期：' + (rec.date || '') + ' ' + (rec.time || '') +
+        '\n姓名：' + (rec.name || '') + '　电话：' + (rec.phone || '') +
+        (rec.note ? '\n备注：' + rec.note : '') +
+        '\n提交：' + (rec.createdAt || '');
+      div.appendChild(txt);
+      box.appendChild(div);
+    });
+  } catch (e) {
+    box.innerHTML = '<p class="hint">云端汇总拉取失败，请检查网络或稍后再试（不影响本机记录）。</p>';
+    console.log('[gold-shop] 云端汇总拉取失败', e);
+  }
 }
 function loadSettingsForm() {
   $('fShopName').value = cfg.shopName;
@@ -863,15 +938,36 @@ function loadSettingsForm() {
   $('dShowAppt').checked = !!cfg.display.showAppt;
   $('dShowAddress').checked = !!cfg.display.showAddress;
   $('fRefreshSeconds').value = String(cfg.refreshSeconds);
+  $('fApptPushSendKey').value = cfg.apptPushSendKey || '';
+  $('fApptNotifyEmail').value = cfg.apptNotifyEmail || '';
   renderApptsList();
+  loadCloudAppts();
   refreshSettingsPriceLine();
   refreshSettingsPreview();
+}
+// 把管理员填的通知地址（SendKey、收件邮箱）同步到 Worker 的 KV 里，
+// 顾客下单时 Worker 从 KV 读出来发推送和邮件。同步失败不拦本地保存，
+// 只返回 false，让保存流程弹提示、请管理员重新保存一次。
+async function syncApptSettingsToCloud(sendKey, notifyEmail) {
+  try {
+    var res = await fetchWithTimeout(APPT_SETTINGS_URL, 8000, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sendKey: sendKey || '', notifyEmail: notifyEmail || '' })
+    });
+    if (!res || !res.ok) return false;
+    var d = await res.json();
+    return !!(d && d.ok);
+  } catch (e) {
+    console.log('[gold-shop] 通知地址云端同步失败', e);
+    return false;
+  }
 }
 function parseParam(v) {
   var n = parseFloat(v);
   return isNaN(n) ? 0 : Math.round(n * 1000) / 1000;
 }
-function onSaveSettings() {
+async function onSaveSettings() {
   if (!authed) { toast('请先登录'); return; }
   var premiumPct = parseParam($('fPremiumPct').value);
   var fixedMarkup = parseParam($('fFixedMarkup').value);
@@ -934,10 +1030,15 @@ function onSaveSettings() {
     services: services,
     texts: texts,
     display: display,
-    refreshSeconds: refreshSeconds
+    refreshSeconds: refreshSeconds,
+    apptPushSendKey: ($('fApptPushSendKey').value || '').trim(),
+    apptNotifyEmail: ($('fApptNotifyEmail').value || '').trim()
   };
   if (!saveConfig(newCfg)) { toast('保存失败，请重试'); return; }
   cfg = newCfg;
+  // 通知地址同步到云端（Worker KV），顾客下单时 Worker 用它发推送和邮件；
+  // 同步失败只提示、不拦保存，推送和邮件仍用云端旧地址，重新保存一次即可。
+  var cloudOk = await syncApptSettingsToCloud(newCfg.apptPushSendKey, newCfg.apptNotifyEmail);
   // 选中的含量商品被删了，回到第一个商品
   if (calc.purity !== 'custom' && !cfg.products.some(function (p) { return p.label === calc.purity; })) {
     calc.purity = cfg.products[0].label;
@@ -949,17 +1050,20 @@ function onSaveSettings() {
   renderPurityButtons();
   updateCalcAmount();
   restartLiveTimer(cfg.refreshSeconds * 1000);
-  toast('已保存，即时生效');
+  toast(cloudOk ? '已保存，即时生效' : '已保存到本机，但通知地址同步到云端失败，推送和邮件仍用旧地址，请重新保存一次');
   closeSettings();
 }
 function onResetSettings() {
   if (!authed) { toast('请先登录'); return; }
   var d = defaultConfig();
-  // 恢复默认：回到默认配置，但店名、地址、电话、微信号保留
+  // 恢复默认：回到默认配置，但店名、地址、电话、微信号保留；
+  // 预约通知的两项也保留（和网页预览一致：恢复默认不清掉它们）。
   d.shopName = cfg.shopName;
   d.address = cfg.address;
   d.phone = cfg.phone;
   d.wechat = cfg.wechat;
+  d.apptPushSendKey = cfg.apptPushSendKey;
+  d.apptNotifyEmail = cfg.apptNotifyEmail;
   if (!saveConfig(d)) { toast('恢复失败，请重试'); return; }
   cfg = d;
   calc.purity = cfg.products[0].label;
@@ -1049,6 +1153,8 @@ function bindEvents() {
   $('tradeTime').addEventListener('change', function () {
     calc.tradeTime = $('tradeTime').value; // 只记时间，不重算金额
   });
+  // 云端汇总刷新
+  $('btnCloudAppts').addEventListener('click', loadCloudAppts);
   // 业务预约
   $('apptSubmit').addEventListener('click', submitAppt);
 }
