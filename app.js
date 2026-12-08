@@ -30,7 +30,8 @@ var DEFAULT_PRODUCTS = [
   { label: '足金', ratio: 0.99 },
   { label: '22K', ratio: 0.916 },
   { label: '18K', ratio: 0.75 },
-  { label: '14K', ratio: 0.585 }
+  { label: '14K', ratio: 0.585 },
+  { label: '黄金金条', ratio: 0.999 }
 ];
 var DEFAULT_SERVICES = ['预约定制加工', '个性定制', '加工 / 改款 / 维修', '贵金属回收', '购买金银', '行情咨询'];
 var DEFAULT_TEXTS = {
@@ -630,7 +631,7 @@ function submitAppt() {
   $('apptModal').hidden = false;
 }
 
-// ---------- 店主设置 ----------
+// ---------- 管理员设置 ----------
 function showPane(which) {
   $('authSetup').hidden = which !== 'setup';
   $('authLogin').hidden = which !== 'login';
@@ -714,17 +715,80 @@ function refreshSettingsPreview() {
 }
 function productRow(label, ratio) {
   var row = document.createElement('div');
-  row.className = 'list-row';
+  row.className = 'list-row prod-row';
+  // 拖动手柄：整行高、44px 宽的金色块，带图标和“拖动”二字，按住可上下拖动排序
+  var handle = document.createElement('span');
+  handle.className = 'drag-handle';
+  handle.title = '按住上下拖动排序';
+  var grip = document.createElement('span');
+  grip.className = 'drag-grip';
+  grip.textContent = '☰';
+  var cap = document.createElement('span');
+  cap.className = 'drag-cap';
+  cap.textContent = '拖动';
+  handle.appendChild(grip);
+  handle.appendChild(cap);
   var lab = document.createElement('input');
   lab.type = 'text'; lab.className = 'input prod-label'; lab.value = label; lab.placeholder = '商品名';
   var rat = document.createElement('input');
   rat.type = 'text'; rat.className = 'input ratio-input prod-ratio'; rat.value = String(ratio); rat.placeholder = '含量比';
   rat.inputMode = 'decimal';
+  // 上移 / 下移：点一下挪一位，拖不动时也能排
+  var up = document.createElement('button');
+  up.type = 'button'; up.className = 'btn-move'; up.textContent = '↑'; up.title = '上移';
+  up.addEventListener('click', function () {
+    var prev = row.previousElementSibling;
+    if (prev) row.parentNode.insertBefore(row, prev);
+  });
+  var down = document.createElement('button');
+  down.type = 'button'; down.className = 'btn-move'; down.textContent = '↓'; down.title = '下移';
+  down.addEventListener('click', function () {
+    var next = row.nextElementSibling;
+    if (next) row.parentNode.insertBefore(next, row);
+  });
   var del = document.createElement('button');
   del.type = 'button'; del.className = 'btn-del'; del.textContent = '删除';
   del.addEventListener('click', function () { row.remove(); });
-  row.appendChild(lab); row.appendChild(rat); row.appendChild(del);
+  row.appendChild(handle); row.appendChild(lab); row.appendChild(rat);
+  row.appendChild(up); row.appendChild(down); row.appendChild(del);
+  attachProductDrag(row, handle);
   return row;
+}
+// 商品行拖动排序：按住手柄上下拖，拖过另一行中点就实时换位；
+// 手柄 touch-action: none，手机触屏拖动不会误滑页面。
+function attachProductDrag(row, handle) {
+  handle.addEventListener('pointerdown', function (e) {
+    e.preventDefault();
+    var list = $('productsList');
+    if (!list || !list.contains(row)) return;
+    row.classList.add('dragging');
+    try { handle.setPointerCapture(e.pointerId); } catch (err) { /* 旧浏览器没有 setPointerCapture 也不影响拖动 */ }
+    var clearTarget = function () {
+      var t = list.querySelector('.drop-target');
+      if (t) t.classList.remove('drop-target');
+    };
+    var onMove = function (ev) {
+      var el = document.elementFromPoint(ev.clientX, ev.clientY);
+      var target = el ? el.closest('.list-row') : null;
+      if (!target || target === row || !list.contains(target)) return;
+      var rect = target.getBoundingClientRect();
+      var before = (ev.clientY - rect.top) < rect.height / 2;
+      if (before) list.insertBefore(row, target);
+      else list.insertBefore(row, target.nextElementSibling);
+      clearTarget();
+      target.classList.add('drop-target');
+    };
+    var onEnd = function () {
+      row.classList.remove('dragging');
+      clearTarget();
+      handle.removeEventListener('pointermove', onMove);
+      handle.removeEventListener('pointerup', onEnd);
+      handle.removeEventListener('pointercancel', onEnd);
+    };
+    handle.addEventListener('pointermove', onMove);
+    handle.addEventListener('pointerup', onEnd);
+    handle.addEventListener('pointercancel', onEnd);
+  });
 }
 function serviceRow(name) {
   var row = document.createElement('div');

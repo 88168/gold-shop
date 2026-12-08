@@ -9,10 +9,10 @@
 <body>
 <div class="page">
 
-  <!-- 顶部：店名一行 + 右上角店主设置 -->
+  <!-- 顶部：店名一行 + 右上角管理员设置 -->
   <header class="topbar">
     <h1 class="shop-name" id="shopName">金禧金饰珠宝</h1>
-    <button class="settings-link" id="btnSettings" type="button">店主设置</button>
+    <button class="settings-link" id="btnSettings" type="button">管理员设置</button>
   </header>
 
   <!-- 2. 国际参考价（只显示现价、最高、最低） -->
@@ -155,14 +155,14 @@
   <footer class="footer">价格仅供参考，以到店实际成交价为准<br>下单、预约在本页完成，到店付款或银行转账，不走微信支付</footer>
 </div>
 
-<!-- ================= 店主设置（弹窗，顾客默认看不到内容） ================= -->
+<!-- ================= 管理员设置（弹窗，顾客默认看不到内容） ================= -->
 <div class="overlay" id="settingsOverlay" hidden>
   <div class="settings-panel">
 
     <!-- 首次设置密码 -->
     <div id="authSetup" hidden>
-      <h2 class="panel-title">店主设置 · 设置管理员密码</h2>
-      <p class="hint">第一次使用请先设置一个管理员密码，以后打开店主设置都要输这个密码。密码只存盐 + 哈希，不存明文。<b>请牢记，忘记只能清除浏览器数据重设（设置会一起清除）。</b></p>
+      <h2 class="panel-title">管理员设置 · 设置管理员密码</h2>
+      <p class="hint">第一次使用请先设置一个管理员密码，以后打开管理员设置都要输这个密码。密码只存盐 + 哈希，不存明文。<b>请牢记，忘记只能清除浏览器数据重设（设置会一起清除）。</b></p>
       <label class="field-label">管理员密码（至少 4 位）</label>
       <input class="input" id="setupPwd" type="password" autocomplete="new-password" placeholder="设置密码">
       <label class="field-label">再输一次</label>
@@ -173,7 +173,7 @@
 
     <!-- 登录 -->
     <div id="authLogin" hidden>
-      <h2 class="panel-title">店主设置 · 管理员登录</h2>
+      <h2 class="panel-title">管理员设置 · 管理员登录</h2>
       <p class="hint">请输入管理员密码。</p>
       <label class="field-label">管理员密码</label>
       <input class="input" id="loginPwd" type="password" autocomplete="current-password" placeholder="输入密码">
@@ -183,7 +183,7 @@
 
     <!-- 设置表单（登录后才显示） -->
     <div id="authForm" hidden>
-      <h2 class="panel-title">店主设置</h2>
+      <h2 class="panel-title">管理员设置</h2>
       <p class="hint">当前价格来源：<span id="priceSourceLine">--</span>　<span id="fxLine"></span></p>
 
       <h3 class="section-title">店铺信息</h3>
@@ -300,6 +300,6 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="app.js?v=20261208b"></script>
+<script src="app.js?v=20261208c"></script>
 </body>
 </html>
