@@ -747,7 +747,7 @@ function productRow(label, ratio) {
     if (next) row.parentNode.insertBefore(next, row);
   });
   var del = document.createElement('button');
-  del.type = 'button'; del.className = 'btn-del'; del.textContent = '删除';
+  del.type = 'button'; del.className = 'btn-del'; del.textContent = '删';
   del.addEventListener('click', function () { row.remove(); });
   row.appendChild(handle); row.appendChild(lab); row.appendChild(rat);
   row.appendChild(up); row.appendChild(down); row.appendChild(del);
