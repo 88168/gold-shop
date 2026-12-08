@@ -1027,6 +1027,12 @@ function bindEvents() {
   });
   // 价格预算
   $('calcProduct').addEventListener('change', onCalcProductChange);
+  // 商品后面的 ▼ 箭头点一下也要能拉开下拉框（showPicker 优先，不支持时退回 focus）
+  $('calcProductArrow').addEventListener('click', function () {
+    var sel = $('calcProduct');
+    if (sel.showPicker) { sel.showPicker(); }
+    else { sel.focus(); sel.click(); }
+  });
   $('calcDirBuy').addEventListener('click', function () { setCalcDir('buy'); });
   $('calcDirRecycle').addEventListener('click', function () { setCalcDir('recycle'); });
   $('calcGrams').addEventListener('input', function () {

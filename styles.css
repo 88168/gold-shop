@@ -130,7 +130,9 @@ body {
   transform: translateY(-50%);
   font-size: 11px;
   color: #d4af37;
-  pointer-events: none;
+  pointer-events: auto;
+  cursor: pointer;
+  padding: 6px 4px;
 }
 .dir-group { display: flex; margin-left: 10px; }
 .dir-btn {
