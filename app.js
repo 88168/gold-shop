@@ -44,7 +44,9 @@ var PRICE_SOURCES = [
 // （会少 30%）；黄金 811 元/克扣 3.00 才 0.4%，看着没事，但套到白银上就错了。
 var DEFAULT_METALS = [
   { key: 'gold', name: '黄金', priceKey: 'gold_usd', buyAdj: -10, sellAdj: 30, fixedMarkup: FIXED_MARKUP },
-  { key: 'silver', name: '白银', priceKey: 'silver_usd', buyAdj: 0, sellAdj: 0, fixedMarkup: 0 }
+  { key: 'silver', name: '白银', priceKey: 'silver_usd', buyAdj: 0, sellAdj: 0, fixedMarkup: 0 },
+  { key: 'platinum', name: '铂金', priceKey: 'platinum_usd', buyAdj: 0, sellAdj: 0, fixedMarkup: 0 },
+  { key: 'palladium', name: '钯金', priceKey: 'palladium_usd', buyAdj: 0, sellAdj: 0, fixedMarkup: 0 }
 ];
 // 每种市场价的兜底快照（实时行情拉取失败时用，突破后自动扩展，不编造）。
 // 黄金是融通金 2026-12-07 截图；白银按当时银价约 9.8 元/克给的起步值。
@@ -287,6 +289,13 @@ function resolveMetals(savedMetals, savedAdjust, savedFixedMarkup) {
       }
     }
   }
+  // 默认金属里缺的（如老用户存的列表只有黄金/白银）自动补上铂金/钯金，
+  // 已有的行不动、数值不丢；以后默认里再加新金属，老用户也会自动多出来。
+  DEFAULT_METALS.forEach(function (dm) {
+    if (!list.some(function (x) { return x.key === dm.key; })) {
+      list.push({ key: dm.key, name: dm.name, priceKey: dm.priceKey, buyAdj: dm.buyAdj, sellAdj: dm.sellAdj, fixedMarkup: dm.fixedMarkup });
+    }
+  });
   return list;
 }
 // 通知地址数组解析：新格式是数组；老格式是单个字符串，自动变成一个元素的数组，不要丢。
@@ -1086,15 +1095,18 @@ function metalRow(metal) {
   var buyTag = document.createElement('span');
   buyTag.className = 'metal-adj-tag'; buyTag.textContent = '回购';
   var buyInp = document.createElement('input');
-  buyInp.type = 'text'; buyInp.className = 'input metal-adj metal-buyadj'; buyInp.value = String(metal.buyAdj); buyInp.inputMode = 'decimal';
+  buyInp.type = 'text'; buyInp.className = 'input metal-adj metal-buyadj'; buyInp.value = String(metal.buyAdj); buyInp.inputMode = 'text';
+  buyInp.placeholder = '如 -10';
   var sellTag = document.createElement('span');
   sellTag.className = 'metal-adj-tag'; sellTag.textContent = '销售';
   var sellInp = document.createElement('input');
-  sellInp.type = 'text'; sellInp.className = 'input metal-adj metal-selladj'; sellInp.value = String(metal.sellAdj); sellInp.inputMode = 'decimal';
+  sellInp.type = 'text'; sellInp.className = 'input metal-adj metal-selladj'; sellInp.value = String(metal.sellAdj); sellInp.inputMode = 'text';
+  sellInp.placeholder = '如 30';
   var fixedTag = document.createElement('span');
   fixedTag.className = 'metal-adj-tag'; fixedTag.textContent = '固定加价';
   var fixedInp = document.createElement('input');
-  fixedInp.type = 'text'; fixedInp.className = 'input metal-adj metal-fixedmarkup'; fixedInp.value = String(metal.fixedMarkup); fixedInp.inputMode = 'decimal';
+  fixedInp.type = 'text'; fixedInp.className = 'input metal-adj metal-fixedmarkup'; fixedInp.value = String(metal.fixedMarkup); fixedInp.inputMode = 'text';
+  fixedInp.placeholder = '如 -3';
   if (metal.key === 'gold') fixedInp.addEventListener('input', refreshSettingsPreview);
   row.appendChild(nameInp); row.appendChild(priceSel);
   row.appendChild(buyTag); row.appendChild(buyInp);
