@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>金禧金饰珠宝 · 实物行情</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="page">
+
+  <!-- 顶部：店名一行 + 右上角店主设置 -->
+  <header class="topbar">
+    <h1 class="shop-name" id="shopName">金禧金饰珠宝</h1>
+    <button class="settings-link" id="btnSettings" type="button">店主设置</button>
+  </header>
+
+  <!-- 2. 国际参考价（只显示现价、最高、最低） -->
+  <section class="intl-card">
+    <div class="intl-title">国际参考价 XAUUSD</div>
+    <div class="intl-price-row">
+      <span class="intl-price" id="intlPrice">$--</span>
+    </div>
+    <div class="intl-hl" id="intlHighLow">
+      <span class="hl-item">最高 <span class="red" id="intlHigh">$--</span></span>
+      <span class="hl-item">最低 <span class="green" id="intlLow">$--</span></span>
+    </div>
+    <div class="intl-refresh" id="refreshNote">每 5 秒自动更新</div>
+  </section>
+
+  <!-- 3. 店内价格表 -->
+  <section class="table" id="priceTable">
+    <div class="tr th">
+      <div class="td col-name">商品</div>
+      <div class="td">回购</div>
+      <div class="td">销售</div>
+      <div class="td" id="thHighLow">高/低</div>
+    </div>
+    <div class="tr row-a">
+      <div class="td col-name gold-name">黄金</div>
+      <div class="td price-cell">
+        <span class="red" id="goldBuyback">--</span>
+        <span class="ref-line">参考 <span id="goldBuybackRef">--</span></span>
+      </div>
+      <div class="td price-cell">
+        <span class="red" id="goldSell">--</span>
+        <span class="ref-line">参考 <span id="goldSellRef">--</span></span>
+      </div>
+      <div class="td hl-cell" id="tdHighLow">
+        <span class="red" id="goldHigh">--</span>
+        <span class="green" id="goldLow">--</span>
+      </div>
+    </div>
+  </section>
+  <div class="unit-note" id="boardNote">单位：人民币/克 · 店价 = 实时金价换算 + 加减数</div>
+  <div class="fallback-note" id="fallbackNote" hidden>当前为参考价快照，实时行情拉取失败</div>
+
+  <!-- 价格预算 -->
+  <section class="calc-box" id="calcBox">
+    <div class="calc-title" id="calcTitle">价格预算</div>
+    <div class="calc-row">
+      <span class="calc-label">商品</span>
+      <span class="calc-metal">黄金</span>
+      <div class="dir-group">
+        <button class="dir-btn dir-active" id="calcDirBuy" type="button">买入</button>
+        <button class="dir-btn" id="calcDirRecycle" type="button">回收</button>
+      </div>
+    </div>
+    <div class="calc-row">
+      <span class="calc-label">克重</span>
+      <input class="calc-input" id="calcGrams" type="number" inputmode="decimal" min="0" step="any" value="10" placeholder="输入克重">
+      <span class="calc-unit">克</span>
+    </div>
+    <div class="calc-row calc-purity-row">
+      <span class="calc-label">含量</span>
+      <div class="purity-group" id="purityGroup"></div>
+    </div>
+    <div class="calc-row" id="customPurityRow" hidden>
+      <span class="calc-label">自定义</span>
+      <input class="calc-input" id="customPurityInput" type="text" inputmode="decimal" placeholder="填 999 或 0.999">
+    </div>
+    <div class="calc-row calc-amount-row">
+      <span class="calc-label">单价</span>
+      <span class="calc-price" id="calcUnitPrice">¥--/克</span>
+    </div>
+    <div class="calc-row calc-amount-row">
+      <span class="calc-label">估算金额</span>
+      <span class="calc-amount" id="calcAmount">¥0.00</span>
+    </div>
+    <div class="calc-formula" id="calcFormula"></div>
+    <div class="calc-row calc-trade-row">
+      <span class="calc-label">交易时间</span>
+      <input class="trade-input" id="tradeTime" type="datetime-local">
+    </div>
+    <div class="calc-note" id="calcNote">买入按销售价、回收按回购价算，金额 = 克重 × 单价 × 含量，不含工费，以到店实际成交价为准</div>
+  </section>
+
+  <!-- 4. 业务预约 -->
+  <section class="appt-box" id="apptBox">
+    <div class="appt-title" id="apptTitle">业务预约</div>
+    <div class="appt-row">
+      <span class="appt-label">事项</span>
+      <select class="appt-select" id="apptService"></select>
+    </div>
+    <div class="appt-row">
+      <span class="appt-label">日期</span>
+      <input class="appt-input" id="apptDate" type="date">
+    </div>
+    <div class="appt-row">
+      <span class="appt-label">时间段</span>
+      <select class="appt-select" id="apptTime">
+        <option>上午 9:00–12:00</option>
+        <option>下午 13:00–17:00</option>
+        <option>晚上 18:00–20:00</option>
+      </select>
+    </div>
+    <div class="appt-row">
+      <span class="appt-label">姓名</span>
+      <input class="appt-input" id="apptName" type="text" placeholder="请填写姓名">
+    </div>
+    <div class="appt-row">
+      <span class="appt-label">电话</span>
+      <input class="appt-input" id="apptPhone" type="tel" maxlength="11" placeholder="请填写联系电话">
+    </div>
+    <div class="appt-row">
+      <span class="appt-label">备注</span>
+      <input class="appt-input" id="apptNoteInput" type="text" placeholder="选填，如克重要求、款式">
+    </div>
+    <button class="appt-submit" id="apptSubmit" type="button">生成预约单</button>
+    <div class="appt-note" id="apptNote">预约成功后请到店确认，或致电门店。</div>
+  </section>
+
+  <!-- 5. 店铺地址（底部） -->
+  <section class="shop-footer" id="addressBox">
+    <div class="addr-title" id="addressTitle">店铺地址</div>
+    <div class="addr-note" id="addressNote" hidden></div>
+    <div class="addr-line">
+      <span class="addr-label">地址：</span>
+      <span class="addr-value" id="addrAddress">桓仁金禧金饰珠宝（原88裤行）</span>
+    </div>
+    <div class="addr-line">
+      <span class="addr-label">电话：</span>
+      <span class="addr-value addr-empty" id="addrPhone">待填写</span>
+    </div>
+    <div class="addr-line" id="addrWechatRow" hidden>
+      <span class="addr-label">微信：</span>
+      <span class="addr-value" id="addrWechat"></span>
+    </div>
+  </section>
+
+  <!-- 底部说明 -->
+  <footer class="footer">价格仅供参考，以到店实际成交价为准<br>下单、预约在本页完成，到店付款或银行转账，不走微信支付</footer>
+</div>
+
+<!-- ================= 店主设置（弹窗，顾客默认看不到内容） ================= -->
+<div class="overlay" id="settingsOverlay" hidden>
+  <div class="settings-panel">
+
+    <!-- 首次设置密码 -->
+    <div id="authSetup" hidden>
+      <h2 class="panel-title">店主设置 · 设置管理员密码</h2>
+      <p class="hint">第一次使用请先设置一个管理员密码，以后打开店主设置都要输这个密码。密码只存盐 + 哈希，不存明文。<b>请牢记，忘记只能清除浏览器数据重设（设置会一起清除）。</b></p>
+      <label class="field-label">管理员密码（至少 4 位）</label>
+      <input class="input" id="setupPwd" type="password" autocomplete="new-password" placeholder="设置密码">
+      <label class="field-label">再输一次</label>
+      <input class="input" id="setupPwd2" type="password" autocomplete="new-password" placeholder="确认密码">
+      <button class="btn-primary" id="btnSetup" type="button">设置密码并进入</button>
+      <button class="btn-ghost" id="btnSetupClose" type="button">取消</button>
+    </div>
+
+    <!-- 登录 -->
+    <div id="authLogin" hidden>
+      <h2 class="panel-title">店主设置 · 管理员登录</h2>
+      <p class="hint">请输入管理员密码。</p>
+      <label class="field-label">管理员密码</label>
+      <input class="input" id="loginPwd" type="password" autocomplete="current-password" placeholder="输入密码">
+      <button class="btn-primary" id="btnLogin" type="button">登录</button>
+      <button class="btn-ghost" id="btnLoginClose" type="button">取消</button>
+    </div>
+
+    <!-- 设置表单（登录后才显示） -->
+    <div id="authForm" hidden>
+      <h2 class="panel-title">店主设置</h2>
+      <p class="hint">当前价格来源：<span id="priceSourceLine">--</span>　<span id="fxLine"></span></p>
+
+      <h3 class="section-title">店铺信息</h3>
+      <label class="field-label">店名</label>
+      <input class="input" id="fShopName" type="text">
+      <label class="field-label">地址</label>
+      <input class="input" id="fAddress" type="text">
+      <label class="field-label">电话</label>
+      <input class="input" id="fPhone" type="tel">
+      <label class="field-label">微信号</label>
+      <input class="input" id="fWechat" type="text">
+
+      <h3 class="section-title">换算参数</h3>
+      <p class="hint" id="pricingNoteHint"></p>
+      <label class="field-label">溢价百分比（%）</label>
+      <input class="input" id="fPremiumPct" type="text" inputmode="decimal">
+      <label class="field-label">固定加价（人民币/克）</label>
+      <input class="input" id="fFixedMarkup" type="text" inputmode="decimal">
+      <p class="warn">注意：当前固定加价 -3 是网页版现状，需店主确认是有意定价还是误填，切勿擅自改回 0.5。</p>
+      <div class="preview-line">当前基础价：<span id="previewBase">--</span> 元/克</div>
+
+      <h3 class="section-title">黄金回购 / 销售加减（人民币/克）</h3>
+      <div class="inline-row">
+        <div class="inline-col">
+          <label class="field-label">回购加减</label>
+          <input class="input" id="fBuyAdj" type="text" inputmode="decimal">
+          <div class="preview-line">店回购价：<span id="previewBuy">--</span></div>
+        </div>
+        <div class="inline-col">
+          <label class="field-label">销售加减</label>
+          <input class="input" id="fSellAdj" type="text" inputmode="decimal">
+          <div class="preview-line">店销售价：<span id="previewSell">--</span></div>
+        </div>
+      </div>
+
+      <h3 class="section-title">预计算商品（可增、改名、改含量比、删）</h3>
+      <div id="productsList"></div>
+      <div class="inline-row">
+        <input class="input" id="newProductLabel" type="text" placeholder="新商品名，如 金条">
+        <input class="input" id="newProductRatio" type="text" inputmode="decimal" placeholder="含量比，如 0.999">
+        <button class="btn-small" id="btnProductAdd" type="button">添加</button>
+      </div>
+
+      <h3 class="section-title">预约服务项目（1–20 项）</h3>
+      <div id="servicesList"></div>
+      <div class="inline-row">
+        <input class="input" id="newService" type="text" placeholder="新服务项目">
+        <button class="btn-small" id="btnServiceAdd" type="button">添加</button>
+      </div>
+
+      <h3 class="section-title">页面文字</h3>
+      <label class="field-label">主标题</label>
+      <input class="input" id="fMainTitle" type="text">
+      <label class="field-label">价格预算栏目大标题</label>
+      <input class="input" id="fCalcTitle" type="text">
+      <label class="field-label">业务预约栏目大标题</label>
+      <input class="input" id="fApptTitle" type="text">
+      <label class="field-label">店铺地址栏目大标题</label>
+      <input class="input" id="fAddressTitle" type="text">
+      <label class="field-label">定价方法说明</label>
+      <textarea class="textarea" id="fPricingNote" rows="3"></textarea>
+      <label class="field-label">牌价表说明</label>
+      <textarea class="textarea" id="fBoardNote" rows="2"></textarea>
+      <label class="field-label">预计算说明</label>
+      <textarea class="textarea" id="fCalcNote" rows="2"></textarea>
+      <label class="field-label">预约说明</label>
+      <textarea class="textarea" id="fApptNote" rows="2"></textarea>
+      <label class="field-label">门店地址标签（空着不显示）</label>
+      <textarea class="textarea" id="fAddressNote" rows="2"></textarea>
+
+      <h3 class="section-title">显示开关</h3>
+      <label class="switch-row"><input type="checkbox" id="dShowHighLow"> 金价最高 / 最低</label>
+      <label class="switch-row"><input type="checkbox" id="dShowPriceHighLow"> 牌价高 / 低列</label>
+      <label class="switch-row"><input type="checkbox" id="dShowCalc"> 价格预算</label>
+      <label class="switch-row"><input type="checkbox" id="dShowAppt"> 业务预约</label>
+      <label class="switch-row"><input type="checkbox" id="dShowAddress"> 店铺地址</label>
+
+      <h3 class="section-title">行情自动刷新</h3>
+      <label class="field-label">刷新间隔（秒，5–3600）</label>
+      <input class="input" id="fRefreshSeconds" type="number" min="5" max="3600" step="1">
+
+      <h3 class="section-title">本机预约记录</h3>
+      <p class="hint">预约单只存在这台设备的浏览器里，不上传。店主在同一台设备上可查看、删除。</p>
+      <div id="apptsList"><p class="hint">暂无预约记录</p></div>
+
+      <h3 class="section-title">修改管理员密码</h3>
+      <label class="field-label">当前密码</label>
+      <input class="input" id="curPwd" type="password" autocomplete="current-password">
+      <label class="field-label">新密码（至少 4 位）</label>
+      <input class="input" id="newPwd" type="password" autocomplete="new-password">
+      <label class="field-label">再输一次新密码</label>
+      <input class="input" id="newPwd2" type="password" autocomplete="new-password">
+      <button class="btn-small" id="btnChangePwd" type="button">修改密码</button>
+
+      <div class="form-actions">
+        <button class="btn-primary" id="btnSave" type="button">保存设置</button>
+        <button class="btn-ghost" id="btnReset" type="button">恢复默认</button>
+        <button class="btn-ghost" id="btnLogout" type="button">退出登录</button>
+        <button class="btn-ghost" id="btnCloseSettings" type="button">关闭</button>
+      </div>
+      <p class="hint">恢复默认：回到默认配置，但店名、地址、电话、微信号和管理员密码保留。</p>
+    </div>
+  </div>
+</div>
+
+<!-- 预约单确认弹窗 -->
+<div class="overlay" id="apptModal" hidden>
+  <div class="modal-card">
+    <h2 class="panel-title">预约单已生成</h2>
+    <pre class="modal-content" id="apptModalContent"></pre>
+    <button class="btn-primary" id="btnApptModalOk" type="button">知道了</button>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="app.js"></script>
+</body>
+</html>
