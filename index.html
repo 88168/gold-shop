@@ -60,7 +60,10 @@
     <div class="calc-title" id="calcTitle">价格预算</div>
     <div class="calc-row">
       <span class="calc-label">商品</span>
-      <span class="calc-metal">黄金</span>
+      <div class="calc-product-wrap">
+        <select class="calc-product" id="calcProduct" aria-label="选择商品"></select>
+        <span class="calc-product-arrow" aria-hidden="true">▼</span>
+      </div>
       <div class="dir-group">
         <button class="dir-btn dir-active" id="calcDirBuy" type="button">买入</button>
         <button class="dir-btn" id="calcDirRecycle" type="button">回收</button>

@@ -415,6 +415,8 @@ function renderStatic() {
   renderApptServices();
   // 含量按钮
   renderPurityButtons();
+  // 商品下拉（与含量按钮同源，都是后台配好的 products 列表）
+  renderCalcProduct();
 }
 function setAddrValue(el, v) {
   if (v) { el.textContent = v; el.classList.remove('addr-empty'); }
@@ -451,6 +453,45 @@ function renderPurityButtons() {
   customBtn.addEventListener('click', onCalcPurityTap);
   group.appendChild(customBtn);
   $('customPurityRow').hidden = calc.purity !== 'custom';
+}
+// 商品下拉：选项就是后台配好的 products 列表（加“自定义”，与含量按钮同一套，
+// 后台新增商品后自动出现在这里）
+function renderCalcProduct() {
+  var sel = $('calcProduct');
+  sel.innerHTML = '';
+  cfg.products.forEach(function (p) {
+    var opt = document.createElement('option');
+    opt.value = p.label; opt.textContent = p.label;
+    sel.appendChild(opt);
+  });
+  var customOpt = document.createElement('option');
+  customOpt.value = 'custom'; customOpt.textContent = '自定义';
+  sel.appendChild(customOpt);
+  syncCalcProduct();
+}
+// 让商品下拉的值跟当前选中的含量保持一致
+function syncCalcProduct() {
+  var sel = $('calcProduct');
+  var labels = cfg.products.map(function (p) { return p.label; });
+  if (labels.indexOf(calc.purity) >= 0 || calc.purity === 'custom') {
+    sel.value = calc.purity;
+  } else if (cfg.products.length > 0) {
+    sel.value = cfg.products[0].label;
+  }
+}
+// 选商品（下拉和含量按钮共用）：含量选中态、单价、估算金额都跟着变
+function setCalcPurity(key) {
+  calc.purity = key;
+  calc.factor = resolvePurityFactor();
+  renderPurityButtons();
+  syncCalcProduct();
+  resetTradeTime();
+  updateCalcAmount();
+}
+function onCalcProductChange() {
+  var v = $('calcProduct').value;
+  if (!v) return;
+  setCalcPurity(v);
 }
 function renderPrices() {
   var p = computePrices(baseEntry, cfg.adjust);
@@ -548,11 +589,7 @@ function resetTradeTime() {
 }
 function onCalcPurityTap(e) {
   var key = e.currentTarget.dataset.purity || '千足金';
-  calc.purity = key;
-  calc.factor = resolvePurityFactor();
-  renderPurityButtons();
-  resetTradeTime();
-  updateCalcAmount();
+  setCalcPurity(key);
 }
 
 // ---------- 业务预约（无后端，只存本机浏览器 localStorage） ----------
@@ -925,6 +962,7 @@ function bindEvents() {
     $('newService').value = '';
   });
   // 价格预算
+  $('calcProduct').addEventListener('change', onCalcProductChange);
   $('calcDirBuy').addEventListener('click', function () { setCalcDir('buy'); });
   $('calcDirRecycle').addEventListener('click', function () { setCalcDir('recycle'); });
   $('calcGrams').addEventListener('input', function () {

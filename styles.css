@@ -105,7 +105,33 @@ body {
 }
 .calc-row, .appt-row { display: flex; align-items: center; margin-top: 11px; }
 .calc-label, .appt-label { width: 60px; flex-shrink: 0; font-size: 14px; color: #aaaaaa; }
-.calc-metal { flex: 1; font-size: 15px; font-weight: bold; color: #d4af37; }
+.calc-product-wrap { flex: 1; position: relative; min-width: 0; }
+.calc-product {
+  width: 100%;
+  appearance: none;
+  -webkit-appearance: none;
+  background-color: #111111;
+  border: 1px solid #333333;
+  border-radius: 5px;
+  padding: 8px 28px 8px 10px;
+  font-size: 15px;
+  font-weight: bold;
+  color: #d4af37;
+  color-scheme: dark;
+  outline: none;
+  min-height: 38px;
+  cursor: pointer;
+}
+.calc-product:focus { border-color: #d4af37; }
+.calc-product-arrow {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 11px;
+  color: #d4af37;
+  pointer-events: none;
+}
 .dir-group { display: flex; margin-left: 10px; }
 .dir-btn {
   padding: 7px 14px;
