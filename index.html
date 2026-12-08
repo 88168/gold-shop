@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>金禧金饰珠宝 · 实物行情</title>
-<link rel="stylesheet" href="styles.css?v=20261208k">
+<link rel="stylesheet" href="styles.css?v=20261208l">
 </head>
 <body>
 <div class="page">
@@ -134,7 +134,8 @@
           <span class="addr-value addr-empty" id="addrPhone">待填写</span>
         </div>
       </div>
-      <div class="addr-qr" id="addrQrBox" hidden><img id="addrQrImg" alt="店铺二维码"></div>
+      <div class="addr-qr" id="addrQrBox1" hidden><img id="addrQrImg1" alt="店铺二维码"></div>
+      <div class="addr-qr" id="addrQrBox2" hidden><img id="addrQrImg2" alt="店铺二维码 2"></div>
     </div>
   </section>
 
@@ -183,13 +184,22 @@
       <label class="field-label">微信号</label>
       <input class="input" id="fWechat" type="text">
 
-      <h3 class="section-title">店铺二维码</h3>
-      <p class="hint">上传后显示在底部店铺地址的右侧，顾客扫码加微信；不上传就不显示。</p>
+      <h3 class="section-title">店铺二维码 1</h3>
+      <p class="hint">上传后显示在底部店铺地址左侧的二维码位；只用一个二维码就用这个，右侧空着。</p>
       <div class="qr-preview" id="qrPreviewBox" hidden><img id="qrPreviewImg" alt="当前二维码"></div>
       <div class="inline-row">
-        <label class="btn-small qr-upload-btn" for="qrFileInput">上传二维码</label>
+        <label class="btn-small qr-upload-btn" for="qrFileInput">上传二维码 1</label>
         <input type="file" id="qrFileInput" accept="image/*" class="qr-file-input">
         <button class="btn-del" id="qrClearBtn" type="button">清除</button>
+      </div>
+
+      <h3 class="section-title">店铺二维码 2</h3>
+      <p class="hint">第二个二维码，和第一个并排显示在地址右侧；不上传就空着。</p>
+      <div class="qr-preview" id="qrPreviewBox2" hidden><img id="qrPreviewImg2" alt="当前二维码 2"></div>
+      <div class="inline-row">
+        <label class="btn-small qr-upload-btn" for="qrFileInput2">上传二维码 2</label>
+        <input type="file" id="qrFileInput2" accept="image/*" class="qr-file-input">
+        <button class="btn-del" id="qrClearBtn2" type="button">清除</button>
       </div>
 
       <h3 class="section-title">换算参数</h3>
@@ -319,6 +329,6 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="app.js?v=20261208k"></script>
+<script src="app.js?v=20261208l"></script>
 </body>
 </html>
