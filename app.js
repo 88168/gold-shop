@@ -2,7 +2,7 @@
 /* 金店实物行情 · 独立静态网页版（不依赖任何服务端，三个文件即用）
  * 逻辑复用小程序 v2（~/workspace/gold-shop-miniprogram/config.js）：
  *   定价公式、价格源（主源自有代理 gold.750319.xyz，拉不到回退 gold-api + er-api）、
- *   默认配置、管理员密码 SHA-256 实现。
+ *   默认配置。管理员入口隐藏，口令由云端 Worker 校验。
  * 定价模式：店价 = 实时基础价 + 加减数
  *   实时基础价（人民币/克）= 国际金价 × (汇率 / 31.1034768) × (1 + 溢价%/100) + 固定加价
  *   （Chen168 V1 指标 RMB() 函数）
@@ -16,7 +16,8 @@ var DEFAULT_REFRESH_SECONDS = 5;
 var PROXY_URL = 'https://gold.750319.xyz/';        // 主源：自有金价代理，一次拿到金价 + 汇率
 var APPT_API_URL = 'https://gold.750319.xyz/appt';      // 预约中转：提交预约、拿订单编号、发推送和邮件
 var APPT_SETTINGS_URL = 'https://gold.750319.xyz/appt-settings'; // 通知地址同步：管理员保存设置时把 SendKey 和邮箱发给 Worker 存 KV
-var APPT_LIST_URL = 'https://gold.750319.xyz/appt-list'; // 云端预约汇总：拉全部预约单
+var APPT_LIST_URL = 'https://gold.750319.xyz/appt-list'; // 云端预约汇总：拉全部预约单（须管理员口令）
+var APPT_AUTH_URL = 'https://gold.750319.xyz/appt-auth'; // 管理员登录验证（口令发给 Worker 校验）
 var XAU_URL = 'https://api.gold-api.com/price/XAU'; // 备用：国际金价
 var FX_URL = 'https://open.er-api.com/v6/latest/USD'; // 备用：美元汇率
 
@@ -96,108 +97,7 @@ var APPT_TIMES = ['上午 9:00–12:00', '下午 13:00–17:00', '晚上 18:00�
 var FALLBACK_INTL = { price: '3795.53', high: '3797.20', low: '3630.00' };
 
 var STORAGE_KEY = 'goldShopConfig';       // 店铺设置（浏览器 localStorage）
-var ADMIN_KEY = 'goldShopAdminPwd';       // 管理员密码（只存盐 + 哈希）
 var APPTS_KEY = 'goldShopAppointments';   // 本机预约记录
-
-// ---------- SHA-256（纯 JS 实现，与小程序 v2 同款，已用 Node crypto 对照验证） ----------
-function sha256Hex(input) {
-  var bytes = [];
-  for (var i = 0; i < input.length; i++) {
-    var code = input.charCodeAt(i);
-    if (code < 0x80) {
-      bytes.push(code);
-    } else if (code < 0x800) {
-      bytes.push(0xc0 | (code >> 6), 0x80 | (code & 0x3f));
-    } else if (code >= 0xd800 && code <= 0xdbff) {
-      var hi = code;
-      var lo = input.charCodeAt(++i);
-      var cp = 0x10000 + ((hi - 0xd800) << 10) + (lo - 0xdc00);
-      bytes.push(0xf0 | (cp >> 18), 0x80 | ((cp >> 12) & 0x3f), 0x80 | ((cp >> 6) & 0x3f), 0x80 | (cp & 0x3f));
-    } else {
-      bytes.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f));
-    }
-  }
-  var H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
-  var K = [
-    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
-    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
-    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
-    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
-    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
-  ];
-  var rotr = function (x, n) { return (x >>> n) | (x << (32 - n)); };
-  var bitLen = bytes.length * 8;
-  bytes.push(0x80);
-  while (bytes.length % 64 !== 56) bytes.push(0);
-  var hiLen = Math.floor(bitLen / 0x100000000);
-  var loLen = bitLen >>> 0;
-  bytes.push((hiLen >>> 24) & 0xff, (hiLen >>> 16) & 0xff, (hiLen >>> 8) & 0xff, hiLen & 0xff,
-    (loLen >>> 24) & 0xff, (loLen >>> 16) & 0xff, (loLen >>> 8) & 0xff, loLen & 0xff);
-  var w = new Array(64);
-  for (var b = 0; b < bytes.length; b += 64) {
-    for (var t = 0; t < 16; t++) {
-      w[t] = (bytes[b + t * 4] << 24) | (bytes[b + t * 4 + 1] << 16) | (bytes[b + t * 4 + 2] << 8) | bytes[b + t * 4 + 3];
-    }
-    for (var t2 = 16; t2 < 64; t2++) {
-      var s0 = rotr(w[t2 - 15], 7) ^ rotr(w[t2 - 15], 18) ^ (w[t2 - 15] >>> 3);
-      var s1 = rotr(w[t2 - 2], 17) ^ rotr(w[t2 - 2], 19) ^ (w[t2 - 2] >>> 10);
-      w[t2] = (w[t2 - 16] + s0 + w[t2 - 7] + s1) | 0;
-    }
-    var a = H[0], bb = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
-    for (var t3 = 0; t3 < 64; t3++) {
-      var S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
-      var ch = (e & f) ^ (~e & g);
-      var temp1 = (h + S1 + ch + K[t3] + w[t3]) | 0;
-      var S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
-      var maj = (a & bb) ^ (a & c) ^ (bb & c);
-      var temp2 = (S0 + maj) | 0;
-      h = g; g = f; f = e; e = (d + temp1) | 0; d = c; c = bb; bb = a; a = (temp1 + temp2) | 0;
-    }
-    H[0] = (H[0] + a) | 0; H[1] = (H[1] + bb) | 0; H[2] = (H[2] + c) | 0; H[3] = (H[3] + d) | 0;
-    H[4] = (H[4] + e) | 0; H[5] = (H[5] + f) | 0; H[6] = (H[6] + g) | 0; H[7] = (H[7] + h) | 0;
-  }
-  var out = '';
-  for (var i2 = 0; i2 < 8; i2++) out += ('00000000' + (H[i2] >>> 0).toString(16)).slice(-8);
-  return out;
-}
-
-function makeSalt() {
-  var s = Date.now().toString(16);
-  var chars = '0123456789abcdef';
-  if (window.crypto && window.crypto.getRandomValues) {
-    var arr = new Uint8Array(8);
-    window.crypto.getRandomValues(arr);
-    for (var i = 0; i < arr.length; i++) s += chars[arr[i] % 16];
-  } else {
-    for (var j = 0; j < 16; j++) s += chars[Math.floor(Math.random() * 16)];
-  }
-  return s;
-}
-function hashAdminPassword(pwd, salt) { return sha256Hex(String(salt) + ':' + String(pwd)); }
-function readAdminRecord() {
-  try { var rec = JSON.parse(localStorage.getItem(ADMIN_KEY) || 'null'); return (rec && rec.salt && rec.hash) ? rec : null; }
-  catch (e) { return null; }
-}
-function hasAdminPassword() { return !!readAdminRecord(); }
-function setAdminPassword(pwd) {
-  try {
-    var salt = makeSalt();
-    localStorage.setItem(ADMIN_KEY, JSON.stringify({ salt: salt, hash: hashAdminPassword(pwd, salt) }));
-    return true;
-  } catch (e) { return false; }
-}
-function verifyAdminPassword(pwd) {
-  var rec = readAdminRecord();
-  if (!rec) return false;
-  return hashAdminPassword(pwd, rec.salt) === rec.hash;
-}
-function changeAdminPassword(oldPwd, newPwd) {
-  if (!verifyAdminPassword(oldPwd)) return false;
-  return setAdminPassword(newPwd);
-}
 
 // ---------- 配置读写（localStorage） ----------
 function parsePurityRatio(v) {
@@ -553,7 +453,11 @@ var intlGold = { price: FALLBACK_INTL.price, high: FALLBACK_INTL.high, low: FALL
 var priceSource = '';          // 金价来源：'gold.750319.xyz' / 'gold-api.com' / ''
 var fxRate = '', fxSource = '';
 var timer = null, timerMs = 0;
-var authed = false;            // 本次是否已登录（只在当前页面会话内有效）
+var authed = false;            // 本次是否已通过云端管理员口令校验
+var adminToken = '';           // 管理员口令只放内存，刷新页面后需重新登录，不存 localStorage/sessionStorage
+var adminLoginPending = false; // 登录验证中，防止重复提交
+var shopNameClickCount = 0;    // 隐藏入口：连点店名计数
+var shopNameFirstClickAt = 0;  // 隐藏入口：本轮第一次点击时间
 var calc = { dir: 'buy', grams: '10', purity: '千足金', customPurity: '', factor: 0.999, tradeTime: '', metal: 'gold' };
 
 function $(id) { return document.getElementById(id); }
@@ -935,61 +839,62 @@ async function submitAppt() {
 
 // ---------- 管理员设置 ----------
 function showPane(which) {
-  $('authSetup').hidden = which !== 'setup';
   $('authLogin').hidden = which !== 'login';
   $('authForm').hidden = which !== 'form';
 }
+function adminAuthHeaders(extra) {
+  return Object.assign({}, extra || {}, { 'Authorization': 'Bearer ' + adminToken });
+}
+function clearAdminAuth() {
+  authed = false;
+  adminToken = '';
+}
 function openSettings() {
   $('settingsOverlay').hidden = false;
-  if (!hasAdminPassword()) {
-    showPane('setup');
-    $('setupPwd').value = ''; $('setupPwd2').value = '';
-    $('setupPwd').focus();
-  } else if (!authed) {
+  if (authed && adminToken) {
+    showPane('form');
+    loadSettingsForm();
+  } else {
+    clearAdminAuth();
     showPane('login');
     $('loginPwd').value = '';
     $('loginPwd').focus();
-  } else {
-    showPane('form');
-    loadSettingsForm();
   }
 }
 function closeSettings() { $('settingsOverlay').hidden = true; }
-function onSetupSubmit() {
-  var p1 = $('setupPwd').value || '';
-  var p2 = $('setupPwd2').value || '';
-  if (p1.length < 4) { toast('密码至少 4 位'); return; }
-  if (p1 !== p2) { toast('两次密码不一致'); return; }
-  if (!setAdminPassword(p1)) { toast('保存密码失败，请重试'); return; }
-  authed = true;
-  toast('密码已设置，请牢记');
-  showPane('form');
-  loadSettingsForm();
-}
-function onLoginSubmit() {
+async function onLoginSubmit() {
+  if (adminLoginPending) return;
   var pwd = $('loginPwd').value || '';
-  if (!pwd) { toast('请输入管理员密码'); return; }
-  if (!verifyAdminPassword(pwd)) { toast('密码错误'); return; }
-  authed = true;
-  $('loginPwd').value = '';
-  showPane('form');
-  loadSettingsForm();
+  if (!pwd) { toast('请输入管理员口令'); return; }
+  adminLoginPending = true;
+  $('btnLogin').disabled = true;
+  try {
+    var res = await fetchWithTimeout(APPT_AUTH_URL, 8000, {
+      method: 'GET',
+      headers: { 'Authorization': 'Bearer ' + pwd }
+    });
+    if (res && res.status === 401) { toast('口令错误'); return; }
+    if (!res || !res.ok) throw new Error('http ' + (res && res.status));
+    var d = await res.json();
+    if (!d || !d.ok) throw new Error('auth rejected');
+    adminToken = pwd;
+    authed = true;
+    $('loginPwd').value = '';
+    showPane('form');
+    loadSettingsForm();
+  } catch (e) {
+    clearAdminAuth();
+    toast('登录验证失败，请检查网络后重试');
+    console.log('[gold-shop] 管理员登录验证失败', e);
+  } finally {
+    adminLoginPending = false;
+    $('btnLogin').disabled = false;
+  }
 }
 function onLogout() {
-  authed = false;
-  $('curPwd').value = ''; $('newPwd').value = ''; $('newPwd2').value = '';
+  clearAdminAuth();
+  $('loginPwd').value = '';
   openSettings();
-}
-function onChangePwdSubmit() {
-  var cur = $('curPwd').value || '';
-  var p1 = $('newPwd').value || '';
-  var p2 = $('newPwd2').value || '';
-  if (!cur || !p1) { toast('请填写当前密码和新密码'); return; }
-  if (p1.length < 4) { toast('新密码至少 4 位'); return; }
-  if (p1 !== p2) { toast('两次新密码不一致'); return; }
-  if (!changeAdminPassword(cur, p1)) { toast('当前密码错误'); return; }
-  $('curPwd').value = ''; $('newPwd').value = ''; $('newPwd2').value = '';
-  toast('密码已修改');
 }
 function refreshSettingsPriceLine() {
   var src = priceSource ? priceSource : '参考价快照（实时行情拉取失败）';
@@ -1232,9 +1137,22 @@ function renderApptsList() {
 async function loadCloudAppts() {
   var box = $('cloudApptsList');
   if (!box) return;
+  if (!authed || !adminToken) {
+    box.innerHTML = '<p class="hint">请先登录管理员设置。</p>';
+    return;
+  }
   box.innerHTML = '<p class="hint">拉取中…</p>';
   try {
-    var res = await fetchWithTimeout(APPT_LIST_URL, 8000);
+    var res = await fetchWithTimeout(APPT_LIST_URL, 8000, {
+      method: 'GET',
+      headers: adminAuthHeaders()
+    });
+    if (res && res.status === 401) {
+      clearAdminAuth();
+      showPane('login');
+      toast('登录已失效，请重新输入管理员口令');
+      return;
+    }
     if (!res || !res.ok) throw new Error('http ' + (res && res.status));
     var d = await res.json();
     var orders = (d && Array.isArray(d.orders)) ? d.orders : [];
@@ -1263,6 +1181,7 @@ async function loadCloudAppts() {
   }
 }
 function loadSettingsForm() {
+  if (!authed || !adminToken) { showPane('login'); return; }
   $('fShopName').value = cfg.shopName;
   $('fAddress').value = cfg.address;
   $('fPhone').value = cfg.phone;
@@ -1332,10 +1251,11 @@ function loadSettingsForm() {
 // 顾客下单时 Worker 从 KV 读出来发推送和邮件。同步失败不拦本地保存，
 // 只返回 false，让保存流程弹提示、请管理员重新保存一次。
 async function syncApptSettingsToCloud(sendKeys, notifyEmails) {
+  if (!authed || !adminToken) return false;
   try {
     var res = await fetchWithTimeout(APPT_SETTINGS_URL, 8000, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: adminAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ sendKeys: sendKeys || [], notifyEmails: notifyEmails || [] })
     });
     if (!res || !res.ok) return false;
@@ -1358,6 +1278,7 @@ function readNotifyList(listId) {
 // 店铺二维码：上传后存成 data URL 放进设置（localStorage），刷新后还在；
 // 立即生效，不用再点“保存设置”。清除同理。slot 1 用左侧位，slot 2 用右侧位。
 function onQrFileChange(e, slot) {
+  if (!authed || !adminToken) { toast('请先登录'); e.target.value = ''; return; }
   var key = slot === 2 ? 'qrCode2' : 'qrCode';
   var previewBox = slot === 2 ? 'qrPreviewBox2' : 'qrPreviewBox';
   var previewImg = slot === 2 ? 'qrPreviewImg2' : 'qrPreviewImg';
@@ -1378,6 +1299,7 @@ function onQrFileChange(e, slot) {
   e.target.value = '';
 }
 function onQrClear(slot) {
+  if (!authed || !adminToken) { toast('请先登录'); return; }
   var key = slot === 2 ? 'qrCode2' : 'qrCode';
   var previewBox = slot === 2 ? 'qrPreviewBox2' : 'qrPreviewBox';
   var previewImg = slot === 2 ? 'qrPreviewImg2' : 'qrPreviewImg';
@@ -1394,7 +1316,7 @@ function parseParam(v) {
   return isNaN(n) ? 0 : Math.round(n * 1000) / 1000;
 }
 async function onSaveSettings() {
-  if (!authed) { toast('请先登录'); return; }
+  if (!authed || !adminToken) { toast('请先登录'); return; }
   var premiumPct = parseParam($('fPremiumPct').value);
   // 金属管理：名字不能为空、不能重名，跟的市场价必须是四个之一；
   // 至少保留一个金属，黄金（key=gold）删不掉、一定在。
@@ -1510,7 +1432,7 @@ async function onSaveSettings() {
   closeSettings();
 }
 function onResetSettings() {
-  if (!authed) { toast('请先登录'); return; }
+  if (!authed || !adminToken) { toast('请先登录'); return; }
   var d = defaultConfig();
   // 恢复默认：回到默认配置，但店名、地址、电话、微信号保留；
   // 预约通知的两项也保留（和网页预览一致：恢复默认不清掉它们）。
@@ -1536,19 +1458,30 @@ function onResetSettings() {
   updateCalcAmount();
   restartLiveTimer(cfg.refreshSeconds * 1000);
   loadSettingsForm();
-  toast('已恢复默认（店名/地址/电话/密码保留）');
+  toast('已恢复默认（店名/地址/电话保留）');
 }
 
 // ---------- 事件绑定与初始化 ----------
 function bindEvents() {
-  $('btnSettings').addEventListener('click', openSettings);
-  $('btnSetup').addEventListener('click', onSetupSubmit);
+  // 隐藏管理员入口：约 2 秒内连点店名 5 下才打开登录框，页面上不放明面按钮。
+  $('shopName').addEventListener('click', function () {
+    var now = Date.now();
+    if (!shopNameFirstClickAt || now - shopNameFirstClickAt > 2000) {
+      shopNameFirstClickAt = now;
+      shopNameClickCount = 1;
+      return;
+    }
+    shopNameClickCount++;
+    if (shopNameClickCount >= 5) {
+      shopNameClickCount = 0;
+      shopNameFirstClickAt = 0;
+      openSettings();
+    }
+  });
   $('btnLogin').addEventListener('click', onLoginSubmit);
-  $('btnSetupClose').addEventListener('click', closeSettings);
   $('btnLoginClose').addEventListener('click', closeSettings);
   $('btnCloseSettings').addEventListener('click', closeSettings);
   $('btnLogout').addEventListener('click', onLogout);
-  $('btnChangePwd').addEventListener('click', onChangePwdSubmit);
   $('btnSave').addEventListener('click', onSaveSettings);
   $('btnReset').addEventListener('click', onResetSettings);
   // 店铺二维码：点“上传二维码”调出相册/文件选择，点“清除”删掉（1 左侧位，2 右侧位）
@@ -1557,7 +1490,6 @@ function bindEvents() {
   $('qrClearBtn').addEventListener('click', function () { onQrClear(1); });
   $('qrClearBtn2').addEventListener('click', function () { onQrClear(2); });
   $('loginPwd').addEventListener('keydown', function (e) { if (e.key === 'Enter') onLoginSubmit(); });
-  $('setupPwd2').addEventListener('keydown', function (e) { if (e.key === 'Enter') onSetupSubmit(); });
   // 点遮罩空白处关闭
   [$('settingsOverlay'), $('apptModal')].forEach(function (ov) {
     ov.addEventListener('click', function (e) { if (e.target === ov) ov.hidden = true; });

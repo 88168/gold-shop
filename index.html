@@ -9,10 +9,9 @@
 <body>
 <div class="page">
 
-  <!-- 顶部：店名一行 + 右上角管理员设置 -->
+  <!-- 顶部只显示店名；管理员入口隐藏，连点店名打开登录 -->
   <header class="topbar">
     <h1 class="shop-name" id="shopName">金禧金饰珠宝</h1>
-    <button class="settings-link" id="btnSettings" type="button">管理员设置</button>
   </header>
 
   <!-- 2. 国际参考价（只显示现价、最高、最低） -->
@@ -147,24 +146,12 @@
 <div class="overlay" id="settingsOverlay" hidden>
   <div class="settings-panel">
 
-    <!-- 首次设置密码 -->
-    <div id="authSetup" hidden>
-      <h2 class="panel-title">管理员设置 · 设置管理员密码</h2>
-      <p class="hint">第一次使用请先设置一个管理员密码，以后打开管理员设置都要输这个密码。密码只存盐 + 哈希，不存明文。<b>请牢记，忘记只能清除浏览器数据重设（设置会一起清除）。</b></p>
-      <label class="field-label">管理员密码（至少 4 位）</label>
-      <input class="input" id="setupPwd" type="password" autocomplete="new-password" placeholder="设置密码">
-      <label class="field-label">再输一次</label>
-      <input class="input" id="setupPwd2" type="password" autocomplete="new-password" placeholder="确认密码">
-      <button class="btn-primary" id="btnSetup" type="button">设置密码并进入</button>
-      <button class="btn-ghost" id="btnSetupClose" type="button">取消</button>
-    </div>
-
     <!-- 登录 -->
     <div id="authLogin" hidden>
       <h2 class="panel-title">管理员设置 · 管理员登录</h2>
-      <p class="hint">请输入管理员密码。</p>
-      <label class="field-label">管理员密码</label>
-      <input class="input" id="loginPwd" type="password" autocomplete="current-password" placeholder="输入密码">
+      <p class="hint">请输入管理员口令，口令由云端校验。</p>
+      <label class="field-label">管理员口令</label>
+      <input class="input" id="loginPwd" type="password" autocomplete="current-password" placeholder="输入口令">
       <button class="btn-primary" id="btnLogin" type="button">登录</button>
       <button class="btn-ghost" id="btnLoginClose" type="button">取消</button>
     </div>
@@ -297,14 +284,8 @@
       <button class="btn-small" id="btnCloudAppts" type="button">刷新云端汇总</button>
       <div id="cloudApptsList"><p class="hint">未拉取</p></div>
 
-      <h3 class="section-title">修改管理员密码</h3>
-      <label class="field-label">当前密码</label>
-      <input class="input" id="curPwd" type="password" autocomplete="current-password">
-      <label class="field-label">新密码（至少 4 位）</label>
-      <input class="input" id="newPwd" type="password" autocomplete="new-password">
-      <label class="field-label">再输一次新密码</label>
-      <input class="input" id="newPwd2" type="password" autocomplete="new-password">
-      <button class="btn-small" id="btnChangePwd" type="button">修改密码</button>
+      <h3 class="section-title">管理员口令</h3>
+      <p class="hint">管理员口令保存在云端 Worker 的 ADMIN_TOKEN secret 里，网页不保存口令。如需修改，请在 Cloudflare 更新 ADMIN_TOKEN 后重新登录。</p>
 
       <div class="form-actions">
         <button class="btn-primary" id="btnSave" type="button">保存设置</button>
@@ -312,7 +293,7 @@
         <button class="btn-ghost" id="btnLogout" type="button">退出登录</button>
         <button class="btn-ghost" id="btnCloseSettings" type="button">关闭</button>
       </div>
-      <p class="hint">恢复默认：回到默认配置，但店名、地址、电话、微信号和管理员密码保留。</p>
+      <p class="hint">恢复默认：回到默认配置，但店名、地址、电话和微信号保留。</p>
     </div>
   </div>
 </div>
@@ -329,6 +310,6 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="app.js?v=20261208l"></script>
+<script src="app.js?v=20261209a"></script>
 </body>
 </html>
