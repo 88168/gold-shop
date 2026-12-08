@@ -77,8 +77,13 @@ body {
   font-weight: bold;
   padding: 9px 0;
 }
-.col-name { text-align: center; }
-.gold-name { color: #d4af37; font-size: 18px; }
+/* 价格表高/低列隐藏（管理员关掉“牌价高/低列”时整列都藏） */
+.table.hide-hl .hl-cell, .table.hide-hl #thHighLow { display: none; }
+/* 金属名颜色：按跟的市场价区分 */
+.mn-gold { color: #d4af37; font-size: 18px; }
+.mn-silver { color: #c0c0c0; font-size: 18px; }
+.mn-platinum { color: #e5e4e2; font-size: 18px; }
+.mn-palladium { color: #d8d8d8; font-size: 18px; }
 .hl-cell, .price-cell {
   display: flex;
   flex-direction: column;
@@ -159,7 +164,9 @@ body {
 }
 .calc-input:focus, .appt-input:focus, .input:focus, .textarea:focus { border-color: #d4af37; }
 .calc-unit { margin-left: 7px; font-size: 14px; color: #aaaaaa; }
-.purity-group { flex: 1; display: flex; flex-wrap: wrap; }
+.calc-purity-row { align-items: flex-start; }
+.purity-group { flex: 1; display: flex; flex-wrap: wrap; min-width: 0; overflow: visible; }
+.calc-box { overflow: visible; }
 .purity-btn {
   padding: 6px 11px;
   font-size: 13px;
@@ -270,8 +277,8 @@ body {
 .preview-line span { color: #ffffff; font-weight: bold; }
 .input, .textarea { width: 100%; margin-bottom: 2px; }
 .textarea { resize: vertical; font-family: inherit; }
-.inline-row { display: flex; gap: 8px; align-items: flex-end; margin-top: 6px; }
-.inline-row .input { flex: 1; }
+.inline-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin-top: 6px; }
+.inline-row .input { flex: 1 1 120px; }
 .inline-col { flex: 1; min-width: 0; }
 .btn-primary, .btn-ghost, .btn-small {
   border: none;
@@ -359,6 +366,34 @@ body {
   outline-offset: -2px;
   border-radius: 6px;
 }
+/* 金属管理行：名称 + 跟哪个市场价 + 回购/销售加减 + 固定加价 + 删；窄屏自动换行 */
+.metal-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid #333333;
+  border-radius: 6px;
+}
+.metal-row .metal-name-input { flex: 1 1 110px; }
+.metal-row .metal-pricekey {
+  flex: 1 1 120px;
+  background-color: #111111;
+  border: 1px solid #333333;
+  border-radius: 5px;
+  padding: 8px 10px;
+  font-size: 15px;
+  color: #ffffff;
+  min-width: 0;
+}
+.metal-row .metal-adj { flex: 1 1 80px; }
+.metal-row .metal-adj-tag { font-size: 12px; color: #888888; white-space: nowrap; }
+.metal-row .metal-fixed { font-size: 12px; color: #888888; white-space: nowrap; }
+/* 通知地址行：输入框 + 删按钮 */
+.notify-row { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.notify-row .input { flex: 1; min-width: 0; }
 .btn-del {
   background: #3a2020;
   color: #ff6b6b;

@@ -36,21 +36,7 @@
       <div class="td">销售</div>
       <div class="td" id="thHighLow">高/低</div>
     </div>
-    <div class="tr row-a">
-      <div class="td col-name gold-name">黄金</div>
-      <div class="td price-cell">
-        <span class="red" id="goldBuyback">--</span>
-        <span class="ref-line">参考 <span id="goldBuybackRef">--</span></span>
-      </div>
-      <div class="td price-cell">
-        <span class="red" id="goldSell">--</span>
-        <span class="ref-line">参考 <span id="goldSellRef">--</span></span>
-      </div>
-      <div class="td hl-cell" id="tdHighLow">
-        <span class="red" id="goldHigh">--</span>
-        <span class="green" id="goldLow">--</span>
-      </div>
-    </div>
+    <div id="priceTableRows"></div>
   </section>
   <div class="unit-note" id="boardNote">单位：人民币/克 · 店价 = 实时金价换算 + 加减数</div>
   <div class="fallback-note" id="fallbackNote" hidden>当前为参考价快照，实时行情拉取失败</div>
@@ -65,8 +51,8 @@
         <span class="calc-product-arrow" id="calcProductArrow" aria-hidden="true">▼</span>
       </div>
       <div class="dir-group">
-        <button class="dir-btn dir-active" id="calcDirBuy" type="button">买入</button>
         <button class="dir-btn" id="calcDirRecycle" type="button">回收</button>
+        <button class="dir-btn dir-active" id="calcDirBuy" type="button">买入</button>
       </div>
     </div>
     <div class="calc-row">
@@ -200,23 +186,24 @@
       <p class="hint" id="pricingNoteHint"></p>
       <label class="field-label">溢价百分比（%）</label>
       <input class="input" id="fPremiumPct" type="text" inputmode="decimal">
-      <label class="field-label">固定加价（人民币/克）</label>
-      <input class="input" id="fFixedMarkup" type="text" inputmode="decimal">
-      <p class="warn">注意：当前固定加价 -3 是网页版现状，需店主确认是有意定价还是误填，切勿擅自改回 0.5。</p>
       <div class="preview-line">当前基础价：<span id="previewBase">--</span> 元/克</div>
 
-      <h3 class="section-title">黄金回购 / 销售加减（人民币/克）</h3>
-      <div class="inline-row">
-        <div class="inline-col">
-          <label class="field-label">回购加减</label>
-          <input class="input" id="fBuyAdj" type="text" inputmode="decimal">
-          <div class="preview-line">店回购价：<span id="previewBuy">--</span></div>
-        </div>
-        <div class="inline-col">
-          <label class="field-label">销售加减</label>
-          <input class="input" id="fSellAdj" type="text" inputmode="decimal">
-          <div class="preview-line">店销售价：<span id="previewSell">--</span></div>
-        </div>
+      <h3 class="section-title">金属管理（价格表行，可增、改名、删）</h3>
+      <p class="hint">价格表一行一个金属，每行有自己的回购/销售加减和固定加价（固定加价是每个金属自己的：白银现价只有约 10 元/克，不能再扣黄金的 −3）。黄金不能删。新增金属时先选它跟哪个市场价（黄金/白银/铂金/钯金），再到“预计算商品”里加归属这个金属的商品，以后加钯金、铂金或别的金属都不用改代码。</p>
+      <p class="warn">注意：黄金固定加价现在是 −3（网页版现状），需店主确认是有意定价还是误填，切勿擅自改回 0.5。</p>
+      <div id="metalsList"></div>
+      <div class="inline-row metal-add-row">
+        <input class="input" id="newMetalName" type="text" placeholder="新金属名，如 钯金">
+        <select class="input" id="newMetalPriceKey">
+          <option value="gold_usd">跟黄金价</option>
+          <option value="silver_usd">跟白银价</option>
+          <option value="platinum_usd">跟铂金价</option>
+          <option value="palladium_usd">跟钯金价</option>
+        </select>
+        <input class="input" id="newMetalBuyAdj" type="text" inputmode="decimal" placeholder="回购加减，如 0">
+        <input class="input" id="newMetalSellAdj" type="text" inputmode="decimal" placeholder="销售加减，如 0">
+        <input class="input" id="newMetalFixedMarkup" type="text" inputmode="decimal" placeholder="固定加价，如 0">
+        <button class="btn-small" id="btnMetalAdd" type="button">添加金属</button>
       </div>
 
       <h3 class="section-title">预计算商品（可增、改名、改含量比、删）</h3>
@@ -224,6 +211,7 @@
       <div class="inline-row">
         <input class="input" id="newProductLabel" type="text" placeholder="新商品名，如 金条">
         <input class="input" id="newProductRatio" type="text" inputmode="decimal" placeholder="含量比，如 0.999">
+        <select class="input" id="newProductMetal" aria-label="所属金属"></select>
         <button class="btn-small" id="btnProductAdd" type="button">添加</button>
       </div>
 
@@ -266,11 +254,19 @@
       <input class="input" id="fRefreshSeconds" type="number" min="5" max="3600" step="1">
 
       <h3 class="section-title">预约通知（云端中转）</h3>
-      <p class="hint">顾客提交预约后，Cloudflare Worker 会发微信推送和预约单邮件、并汇总保存。SendKey 和收件邮箱由管理员在这里填，点“保存设置”后同步到云端、立即生效；留空就是不推送、不发邮件。SendKey 去 sct.ftqq.com 关注 Server酱 Turbo 公众号后复制。</p>
-      <label class="field-label">预约推送 SendKey</label>
-      <input class="input" id="fApptPushSendKey" type="text" autocomplete="off" placeholder="Server酱 Turbo 的 SendKey，留空不推送">
-      <label class="field-label">预约单接收邮箱</label>
-      <input class="input" id="fApptNotifyEmail" type="email" autocomplete="off" placeholder="收预约单的邮箱，留空不发邮件">
+      <p class="hint">顾客提交预约后，Cloudflare Worker 会发微信推送和预约单邮件、并汇总保存。SendKey 和收件邮箱由管理员在这里填，都可以加多个（每行一个），点“保存设置”后同步到云端、立即生效；留空就是不推送、不发邮件。SendKey 去 sct.ftqq.com 关注 Server酱 Turbo 公众号后复制。</p>
+      <label class="field-label">预约推送 SendKey（可加多个，每行一个）</label>
+      <div id="pushKeysList"></div>
+      <div class="inline-row">
+        <input class="input" id="newPushKey" type="text" autocomplete="off" placeholder="再加一个 SendKey">
+        <button class="btn-small" id="btnPushKeyAdd" type="button">添加</button>
+      </div>
+      <label class="field-label">预约单接收邮箱（可加多个，每行一个）</label>
+      <div id="notifyEmailsList"></div>
+      <div class="inline-row">
+        <input class="input" id="newNotifyEmail" type="email" autocomplete="off" placeholder="再加一个收件邮箱">
+        <button class="btn-small" id="btnNotifyEmailAdd" type="button">添加</button>
+      </div>
 
       <h3 class="section-title">本机预约记录</h3>
       <p class="hint">下面是这台设备浏览器里的预约记录（每单都有订单编号）。顾客提交预约后还会同步到云端（见下方“云端预约汇总”），云端负责发微信推送、邮件留底。</p>
@@ -313,6 +309,6 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="app.js?v=20261208f"></script>
+<script src="app.js?v=20261208h"></script>
 </body>
 </html>
