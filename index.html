@@ -121,19 +121,20 @@
 
   <!-- 5. 店铺地址（底部） -->
   <section class="shop-footer" id="addressBox">
-    <div class="addr-title" id="addressTitle">店铺地址</div>
-    <div class="addr-note" id="addressNote" hidden></div>
-    <div class="addr-line">
-      <span class="addr-label">地址：</span>
-      <span class="addr-value" id="addrAddress">桓仁金禧金饰珠宝（原88裤行）</span>
-    </div>
-    <div class="addr-line">
-      <span class="addr-label">电话：</span>
-      <span class="addr-value addr-empty" id="addrPhone">待填写</span>
-    </div>
-    <div class="addr-line" id="addrWechatRow" hidden>
-      <span class="addr-label">微信：</span>
-      <span class="addr-value" id="addrWechat"></span>
+    <div class="addr-body">
+      <div class="addr-info">
+        <div class="addr-title" id="addressTitle">店铺地址</div>
+        <div class="addr-note" id="addressNote" hidden></div>
+        <div class="addr-line">
+          <span class="addr-label">地址：</span>
+          <span class="addr-value" id="addrAddress">桓仁金禧金饰珠宝（原88裤行）</span>
+        </div>
+        <div class="addr-line">
+          <span class="addr-label">电话：</span>
+          <span class="addr-value addr-empty" id="addrPhone">待填写</span>
+        </div>
+      </div>
+      <div class="addr-qr" id="addrQrBox" hidden><img id="addrQrImg" alt="店铺二维码"></div>
     </div>
   </section>
 
@@ -181,6 +182,15 @@
       <input class="input" id="fPhone" type="tel">
       <label class="field-label">微信号</label>
       <input class="input" id="fWechat" type="text">
+
+      <h3 class="section-title">店铺二维码</h3>
+      <p class="hint">上传后显示在底部店铺地址的右侧，顾客扫码加微信；不上传就不显示。</p>
+      <div class="qr-preview" id="qrPreviewBox" hidden><img id="qrPreviewImg" alt="当前二维码"></div>
+      <div class="inline-row">
+        <label class="btn-small qr-upload-btn" for="qrFileInput">上传二维码</label>
+        <input type="file" id="qrFileInput" accept="image/*" class="qr-file-input">
+        <button class="btn-del" id="qrClearBtn" type="button">清除</button>
+      </div>
 
       <h3 class="section-title">换算参数</h3>
       <p class="hint" id="pricingNoteHint"></p>
@@ -309,6 +319,6 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="app.js?v=20261208i"></script>
+<script src="app.js?v=20261208j"></script>
 </body>
 </html>

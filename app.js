@@ -354,6 +354,7 @@ function defaultConfig() {
     address: SHOP_CONFIG.address,
     phone: SHOP_CONFIG.phone,
     wechat: SHOP_CONFIG.wechat,
+    qrCode: '', // 店铺二维码（data URL，管理员在设置里上传；没上传就不显示）
     premiumPct: PREMIUM_PCT,
     // 固定加价不再是全局的：每个金属有自己的 fixedMarkup（见 metals），
     // 黄金是 -3（FIXED_MARKUP），白银/铂金/钯金默认 0。
@@ -381,6 +382,7 @@ function loadEffectiveConfig() {
       cfg.address = (saved.address || '').trim();
       cfg.phone = (saved.phone || '').trim();
       cfg.wechat = (saved.wechat || '').trim();
+      cfg.qrCode = (typeof saved.qrCode === 'string') ? saved.qrCode : '';
       if (typeof saved.premiumPct === 'number' && !isNaN(saved.premiumPct)) cfg.premiumPct = saved.premiumPct;
       // 老全局固定加价如果还在：不再作为全局生效，只迁到黄金的 fixedMarkup 上
       // （resolveMetals 里处理），这里不设 cfg.fixedMarkup。
@@ -594,11 +596,13 @@ function renderStatic() {
   $('calcBox').hidden = !cfg.display.showCalc;
   $('apptBox').hidden = !cfg.display.showAppt;
   $('addressBox').hidden = !cfg.display.showAddress;
-  // 地址 / 电话 / 微信（没填显示“待填写”）
+  // 地址 / 电话（没填显示“待填写”）；微信行已从顾客地址区删掉，改扫右侧二维码
   setAddrValue($('addrAddress'), cfg.address);
   setAddrValue($('addrPhone'), cfg.phone);
-  $('addrWechatRow').hidden = !cfg.wechat;
-  $('addrWechat').textContent = cfg.wechat || '';
+  // 店铺二维码：管理员上传过才在地址右侧显示，没上传什么都不显示、不占位、不破图
+  var qrBox = $('addrQrBox');
+  if (cfg.qrCode) { $('addrQrImg').src = cfg.qrCode; qrBox.hidden = false; }
+  else { $('addrQrImg').removeAttribute('src'); qrBox.hidden = true; }
   // 预约事项下拉
   renderApptServices();
   // 含量按钮
@@ -1257,6 +1261,12 @@ function loadSettingsForm() {
   $('fAddress').value = cfg.address;
   $('fPhone').value = cfg.phone;
   $('fWechat').value = cfg.wechat;
+  // 店铺二维码预览：有就显示，没上传就隐藏
+  var hasQr = !!cfg.qrCode;
+  $('qrPreviewBox').hidden = !hasQr;
+  if (hasQr) $('qrPreviewImg').src = cfg.qrCode;
+  else $('qrPreviewImg').removeAttribute('src');
+  $('qrFileInput').value = '';
   $('fPremiumPct').value = String(cfg.premiumPct);
   $('pricingNoteHint').textContent = cfg.texts.pricingNote || '';
   // 金属管理：一行一个金属
@@ -1333,6 +1343,34 @@ function readNotifyList(listId) {
     if (t && out.indexOf(t) < 0) out.push(t);
   });
   return out;
+}
+// 店铺二维码：上传后存成 data URL 放进设置（localStorage），刷新后还在；
+// 立即生效，不用再点“保存设置”。清除同理。
+function onQrFileChange(e) {
+  var file = e.target.files && e.target.files[0];
+  if (!file) return;
+  if (file.type && file.type.indexOf('image/') !== 0) { toast('请选择图片文件'); e.target.value = ''; return; }
+  var reader = new FileReader();
+  reader.onload = function () {
+    cfg.qrCode = String(reader.result || '');
+    if (!saveConfig(cfg)) { toast('保存失败，请重试'); return; }
+    $('qrPreviewBox').hidden = false;
+    $('qrPreviewImg').src = cfg.qrCode;
+    renderStatic();
+    toast('二维码已保存');
+  };
+  reader.onerror = function () { toast('读取图片失败，请重试'); };
+  reader.readAsDataURL(file);
+  e.target.value = '';
+}
+function onQrClear() {
+  if (!cfg.qrCode) { toast('当前没有二维码'); return; }
+  cfg.qrCode = '';
+  if (!saveConfig(cfg)) { toast('保存失败，请重试'); return; }
+  $('qrPreviewBox').hidden = true;
+  $('qrPreviewImg').removeAttribute('src');
+  renderStatic();
+  toast('二维码已清除');
 }
 function parseParam(v) {
   var n = parseFloat(v);
@@ -1415,6 +1453,7 @@ async function onSaveSettings() {
     address: ($('fAddress').value || '').trim(),
     phone: ($('fPhone').value || '').trim(),
     wechat: ($('fWechat').value || '').trim(),
+    qrCode: cfg.qrCode, // 二维码由上传/清除时单独存，这里只带上、不覆盖
     premiumPct: premiumPct,
     metals: metals,
     products: products,
@@ -1461,6 +1500,7 @@ function onResetSettings() {
   d.address = cfg.address;
   d.phone = cfg.phone;
   d.wechat = cfg.wechat;
+  d.qrCode = cfg.qrCode; // 二维码也保留，和店名/地址/电话/微信号一样
   d.apptPushSendKeys = cfg.apptPushSendKeys;
   d.apptNotifyEmails = cfg.apptNotifyEmails;
   if (!saveConfig(d)) { toast('恢复失败，请重试'); return; }
@@ -1492,6 +1532,9 @@ function bindEvents() {
   $('btnChangePwd').addEventListener('click', onChangePwdSubmit);
   $('btnSave').addEventListener('click', onSaveSettings);
   $('btnReset').addEventListener('click', onResetSettings);
+  // 店铺二维码：点“上传二维码”调出相册/文件选择，点“清除”删掉
+  $('qrFileInput').addEventListener('change', onQrFileChange);
+  $('qrClearBtn').addEventListener('click', onQrClear);
   $('loginPwd').addEventListener('keydown', function (e) { if (e.key === 'Enter') onLoginSubmit(); });
   $('setupPwd2').addEventListener('keydown', function (e) { if (e.key === 'Enter') onSetupSubmit(); });
   // 点遮罩空白处关闭

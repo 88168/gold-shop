@@ -236,6 +236,16 @@ body {
 .addr-label { color: #aaaaaa; width: 55px; flex-shrink: 0; }
 .addr-value { flex: 1; }
 .addr-empty { color: #888888; }
+/* 店铺地址：左侧文字 + 右侧二维码（有二维码才显示，不撑破布局） */
+.addr-body { display: flex; align-items: flex-start; gap: 12px; }
+.addr-info { flex: 1; min-width: 0; }
+.addr-qr { flex-shrink: 0; width: 90px; height: 90px; }
+.addr-qr img { width: 90px; height: 90px; object-fit: contain; display: block; border-radius: 6px; background: #ffffff; }
+/* 管理员设置：二维码预览 + 上传（file input 视觉隐藏，点 label 触发，手机能调出相册/文件选择） */
+.qr-preview { margin: 8px 0; }
+.qr-preview img { width: 120px; height: 120px; object-fit: contain; display: block; border-radius: 6px; background: #ffffff; }
+.qr-file-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.qr-upload-btn { display: inline-block; }
 
 /* ---------- 底部说明 ---------- */
 .footer {
